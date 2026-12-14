@@ -204,205 +204,205 @@
 # print(json.dumps(summarize(events, bad), ensure_ascii=False))
 
 
-# 실습 107: 위반 시각을 시 단위로 세고, 가장 많은 시를 고른다
+# # 실습 107: 위반 시각을 시 단위로 세고, 가장 많은 시를 고른다
 
-# 기능 후보 [A] 작업자별 총 체류 시간 [B] 시간대별 위반 건수 [C] 위반 2건 이상 작업자 CSV 내보내기
-# 1) prompt_log.md에 5요소 프롬프트  2) 의사코드 검토  3) 코드 받기  4) 줄마다 내 말로 주석
-# 5) 검증 5단계 체크와 테스트  6) 리포트·보고에 반영  7) commit·push
-# 아래 [10일차 추가] 자리에 새 함수를 넣으세요
-import csv, json, os
-from datetime import datetime, timedelta
+# # 기능 후보 [A] 작업자별 총 체류 시간 [B] 시간대별 위반 건수 [C] 위반 2건 이상 작업자 CSV 내보내기
+# # 1) prompt_log.md에 5요소 프롬프트  2) 의사코드 검토  3) 코드 받기  4) 줄마다 내 말로 주석
+# # 5) 검증 5단계 체크와 테스트  6) 리포트·보고에 반영  7) commit·push
+# # 아래 [10일차 추가] 자리에 새 함수를 넣으세요
+# import csv, json, os
+# from datetime import datetime, timedelta
 
-def load_json(path):
-    with open(path, "r", encoding="utf-8") as f:
-        return json.load(f)
+# def load_json(path):
+#     with open(path, "r", encoding="utf-8") as f:
+#         return json.load(f)
 
-def load_access(path):
-    with open(path, "r", encoding="utf-8") as f:
-        return list(csv.DictReader(f))
+# def load_access(path):
+#     with open(path, "r", encoding="utf-8") as f:
+#         return list(csv.DictReader(f))
 
-def to_time(hhmm):
-    return datetime.strptime("2026-12-03 " + hhmm, "%Y-%m-%d %H:%M")
+# def to_time(hhmm):
+#     return datetime.strptime("2026-12-03 " + hhmm, "%Y-%m-%d %H:%M")
 
-def check_entry(row, workers):
-    """입장 한 건의 위반 유형 리스트"""
-    info = workers.get(row["사번"])
-    if info is None:
-        return ["미등록"]
-    found = []
-    if row["구역"] not in info["허가구역"]:
-        found.append("미허가구역")
-    if not info["안전교육"]:
-        found.append("교육미이수")
-    if row["헬멧"] != "Y" or row["조끼"] != "Y":
-        found.append("PPE미착용")
-    return found
+# def check_entry(row, workers):
+#     """입장 한 건의 위반 유형 리스트"""
+#     info = workers.get(row["사번"])
+#     if info is None:
+#         return ["미등록"]
+#     found = []
+#     if row["구역"] not in info["허가구역"]:
+#         found.append("미허가구역")
+#     if not info["안전교육"]:
+#         found.append("교육미이수")
+#     if row["헬멧"] != "Y" or row["조끼"] != "Y":
+#         found.append("PPE미착용")
+#     return found
 
-def check_stays(rows, config):
-    """체류초과·퇴장누락 위반 리스트 (시각, 사번, 구역, 유형)"""
-    inside, found = {}, []
-    for r in rows:
-        key = (r["사번"], r["구역"])
-        if r["방향"] == "IN":
-            inside[key] = r["시각"]
-        elif key in inside:
-            t_in = inside.pop(key)
-            minutes = (to_time(r["시각"]) - to_time(t_in)).total_seconds() / 60
-            if minutes > config["zones"][r["구역"]]["max_stay_min"]:
-                found.append((t_in, r["사번"], r["구역"], "체류초과"))
-    for key, t_in in inside.items():
-        found.append((t_in, key[0], key[1], "퇴장누락"))
-    return found
+# def check_stays(rows, config):
+#     """체류초과·퇴장누락 위반 리스트 (시각, 사번, 구역, 유형)"""
+#     inside, found = {}, []
+#     for r in rows:
+#         key = (r["사번"], r["구역"])
+#         if r["방향"] == "IN":
+#             inside[key] = r["시각"]
+#         elif key in inside:
+#             t_in = inside.pop(key)
+#             minutes = (to_time(r["시각"]) - to_time(t_in)).total_seconds() / 60
+#             if minutes > config["zones"][r["구역"]]["max_stay_min"]:
+#                 found.append((t_in, r["사번"], r["구역"], "체류초과"))
+#     for key, t_in in inside.items():
+#         found.append((t_in, key[0], key[1], "퇴장누락"))
+#     return found
 
-def analyze(rows, workers, config):
-    found = []
-    for r in rows:
-        if r["방향"] == "IN":
-            for kind in check_entry(r, workers):
-                found.append((r["시각"], r["사번"], r["구역"], kind))
-    found = found + check_stays(rows, config)
-    result = []
-    for t, wid, zone, kind in sorted(found):
-        name = workers.get(wid, {}).get("이름", "미등록자")
-        result.append({"시각": t, "사번": wid, "이름": name, "구역": zone, "유형": kind})
-    return result
+# def analyze(rows, workers, config):
+#     found = []
+#     for r in rows:
+#         if r["방향"] == "IN":
+#             for kind in check_entry(r, workers):
+#                 found.append((r["시각"], r["사번"], r["구역"], kind))
+#     found = found + check_stays(rows, config)
+#     result = []
+#     for t, wid, zone, kind in sorted(found):
+#         name = workers.get(wid, {}).get("이름", "미등록자")
+#         result.append({"시각": t, "사번": wid, "이름": name, "구역": zone, "유형": kind})
+#     return result
 
-def count_by(items, key):
-    counts = {}
-    for it in items:
-        counts[it[key]] = counts.get(it[key], 0) + 1
-    return counts
+# def count_by(items, key):
+#     counts = {}
+#     for it in items:
+#         counts[it[key]] = counts.get(it[key], 0) + 1
+#     return counts
 
-def make_report(rows, violations):
-    by_kind = count_by(violations, "유형")
-    by_name = count_by(violations, "이름")
-    top_kind = sorted(by_kind.items(), key=lambda kv: kv[1], reverse=True)[0]
-    top_zone = sorted(count_by([v for v in violations if v["유형"] == top_kind[0]], "구역").items(),
-                      key=lambda kv: kv[1], reverse=True)[0][0]
-    repeat = [n for n, c in by_name.items() if c >= 3]
-    entries = len([r for r in rows if r["방향"] == "IN"])
-    lines = [f"오늘 입장 {entries}건에서 위반 {len(violations)}건이 확인되었습니다.",
-             f"가장 많은 위반은 {top_kind[0]}({top_kind[1]}건)이며 {top_zone}에서 가장 많았습니다.",
-             f"위반 3건 이상 작업자({', '.join(repeat)})는 면담과 교육이 필요합니다."]
-    return {"date": "2026-12-03", "입장": entries, "위반": len(violations),
-            "유형별": by_kind, "작업자별": by_name, "구역별": count_by(violations, "구역"),
-            "보고": lines, "상세": violations}
+# def make_report(rows, violations):
+#     by_kind = count_by(violations, "유형")
+#     by_name = count_by(violations, "이름")
+#     top_kind = sorted(by_kind.items(), key=lambda kv: kv[1], reverse=True)[0]
+#     top_zone = sorted(count_by([v for v in violations if v["유형"] == top_kind[0]], "구역").items(),
+#                       key=lambda kv: kv[1], reverse=True)[0][0]
+#     repeat = [n for n, c in by_name.items() if c >= 3]
+#     entries = len([r for r in rows if r["방향"] == "IN"])
+#     lines = [f"오늘 입장 {entries}건에서 위반 {len(violations)}건이 확인되었습니다.",
+#              f"가장 많은 위반은 {top_kind[0]}({top_kind[1]}건)이며 {top_zone}에서 가장 많았습니다.",
+#              f"위반 3건 이상 작업자({', '.join(repeat)})는 면담과 교육이 필요합니다."]
+#     return {"date": "2026-12-03", "입장": entries, "위반": len(violations),
+#             "유형별": by_kind, "작업자별": by_name, "구역별": count_by(violations, "구역"),
+#             "보고": lines, "상세": violations}
 
-# ===== [10일차 추가] =====
+# # ===== [10일차 추가] =====
 
-# ===== [10일차 추가 끝] =====
+# # ===== [10일차 추가 끝] =====
 
-# # 이 폴더에는 data가 없다. 출입 파일은 access_analyzer 쪽에 있다
-# data_dir = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "access_analyzer", "data"))
-# workers = load_json(os.path.join(data_dir, "workers.json"))
-# config = load_json(os.path.join(data_dir, "config.json"))
-# rows = load_access(os.path.join(data_dir, "access_log.csv"))
-# violations = analyze(rows, workers, config)
-# report = make_report(rows, violations)
-# folder = os.path.join("safety_note", "day09")
-# os.makedirs(folder, exist_ok=True)
-# with open(os.path.join(folder, "access_report_20261203.json"), "w", encoding="utf-8") as f:
-#     json.dump(report, f, ensure_ascii=False, indent=2)
-# print("유형별:", report["유형별"])
-# print("작업자별:", report["작업자별"])
-# print("구역별:", report["구역별"])
-# for v in violations[:5]:
-#     print(" ", v["시각"], v["이름"], v["구역"], v["유형"])
-# print("  ... 총", len(violations), "건")
-# print("[관리자 보고]")
-# for line in report["보고"]:
-#     print(" ", line)
-
-
-# ===== AI로 만든 코드 - 줄마다 내 말로 주석 =====
-def load_certs(path):
-    # 교육 이수 표를 연다. 한글 이름이 깨지지 않게 utf-8로 읽는다
-    with open(path, "r", encoding="utf-8") as f:
-        # 한 사람·한 교육을 딕셔너리로 만든다
-        return list(csv.DictReader(f))
+# # # 이 폴더에는 data가 없다. 출입 파일은 access_analyzer 쪽에 있다
+# # data_dir = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "access_analyzer", "data"))
+# # workers = load_json(os.path.join(data_dir, "workers.json"))
+# # config = load_json(os.path.join(data_dir, "config.json"))
+# # rows = load_access(os.path.join(data_dir, "access_log.csv"))
+# # violations = analyze(rows, workers, config)
+# # report = make_report(rows, violations)
+# # folder = os.path.join("safety_note", "day09")
+# # os.makedirs(folder, exist_ok=True)
+# # with open(os.path.join(folder, "access_report_20261203.json"), "w", encoding="utf-8") as f:
+# #     json.dump(report, f, ensure_ascii=False, indent=2)
+# # print("유형별:", report["유형별"])
+# # print("작업자별:", report["작업자별"])
+# # print("구역별:", report["구역별"])
+# # for v in violations[:5]:
+# #     print(" ", v["시각"], v["이름"], v["구역"], v["유형"])
+# # print("  ... 총", len(violations), "건")
+# # print("[관리자 보고]")
+# # for line in report["보고"]:
+# #     print(" ", line)
 
 
-def judge_cert(row, today):
-    # 이수일 글자를 날짜로 바꾼다
-    done = datetime.strptime(row["이수일"], "%Y-%m-%d").date()
-    # 만료일은 이수일에 유효일수를 더한 날이다
-    expire = done + timedelta(days=int(row["유효일수"]))
-    # 오늘보다 만료일이 이르면 남은 일수는 음수다
-    left = (expire - today).days
-    # 음수는 만료, 0일부터 30일까지는 임박, 그 밖은 정상
-    if left < 0:
-        status = "만료"
-    elif left <= 30:
-        status = "임박"
-    else:
-        status = "정상"
-    # 판정을 원래 행에 붙여 돌려준다
-    judged = dict(row)
-    judged["만료일"] = expire.isoformat()
-    judged["남은일수"] = left
-    judged["상태"] = status
-    return judged
+# # ===== AI로 만든 코드 - 줄마다 내 말로 주석 =====
+# def load_certs(path):
+#     # 교육 이수 표를 연다. 한글 이름이 깨지지 않게 utf-8로 읽는다
+#     with open(path, "r", encoding="utf-8") as f:
+#         # 한 사람·한 교육을 딕셔너리로 만든다
+#         return list(csv.DictReader(f))
 
 
-def count_status(rows):
-    # 출력 예와 같은 순서로 0부터 센다
-    counts = {"만료": 0, "임박": 0, "정상": 0}
-    for row in rows:
-        # 그 상태 칸에 1을 더한다
-        counts[row["상태"]] += 1
-    return counts
+# def judge_cert(row, today):
+#     # 이수일 글자를 날짜로 바꾼다
+#     done = datetime.strptime(row["이수일"], "%Y-%m-%d").date()
+#     # 만료일은 이수일에 유효일수를 더한 날이다
+#     expire = done + timedelta(days=int(row["유효일수"]))
+#     # 오늘보다 만료일이 이르면 남은 일수는 음수다
+#     left = (expire - today).days
+#     # 음수는 만료, 0일부터 30일까지는 임박, 그 밖은 정상
+#     if left < 0:
+#         status = "만료"
+#     elif left <= 30:
+#         status = "임박"
+#     else:
+#         status = "정상"
+#     # 판정을 원래 행에 붙여 돌려준다
+#     judged = dict(row)
+#     judged["만료일"] = expire.isoformat()
+#     judged["남은일수"] = left
+#     judged["상태"] = status
+#     return judged
 
 
-def save_alert_csv(rows, path):
-    # 조치가 필요한 교육만 표로 남긴다
-    fields = ["사번", "이름", "교육명", "만료일", "남은일수", "상태"]
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        # 없는 칸은 빼고 헤더와 행을 쓴다
-        writer = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
-        writer.writeheader()
-        writer.writerows(rows)
+# def count_status(rows):
+#     # 출력 예와 같은 순서로 0부터 센다
+#     counts = {"만료": 0, "임박": 0, "정상": 0}
+#     for row in rows:
+#         # 그 상태 칸에 1을 더한다
+#         counts[row["상태"]] += 1
+#     return counts
 
 
-def notice_line(row):
-    # 만료는 며칠 지났는지, 임박은 며칠 남았는지를 문장으로 만든다
-    if row["남은일수"] < 0:
-        detail = f"{-row['남은일수']}일 지남 → 해당 작업 투입 금지"
-    else:
-        detail = f"{row['남은일수']}일 남음 → 만료 전 재이수"
-    return f"- {row['이름']}({row['사번']}) {row['교육명']} : {detail}"
+# def save_alert_csv(rows, path):
+#     # 조치가 필요한 교육만 표로 남긴다
+#     fields = ["사번", "이름", "교육명", "만료일", "남은일수", "상태"]
+#     with open(path, "w", encoding="utf-8", newline="") as f:
+#         # 없는 칸은 빼고 헤더와 행을 쓴다
+#         writer = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
+#         writer.writeheader()
+#         writer.writerows(rows)
 
 
-def save_notice(rows, path, today):
-    # 게시판에 붙일 알림문. 첫 줄은 기준일이다
-    lines = [f"[교육·자격 만료 알림] {today.isoformat()} 기준"]
-    for row in rows:
-        # 남은 일수가 적은 순으로 이미 정렬돼 있다
-        lines.append(notice_line(row))
-    with open(path, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines) + "\n")
+# def notice_line(row):
+#     # 만료는 며칠 지났는지, 임박은 며칠 남았는지를 문장으로 만든다
+#     if row["남은일수"] < 0:
+#         detail = f"{-row['남은일수']}일 지남 → 해당 작업 투입 금지"
+#     else:
+#         detail = f"{row['남은일수']}일 남음 → 만료 전 재이수"
+#     return f"- {row['이름']}({row['사번']}) {row['교육명']} : {detail}"
 
 
-def show_certs(rows):
-    # 화면에는 정상까지 포함해 남은 일수가 적은 순으로 보여 준다
-    for row in rows:
-        print(f"{row['상태']} {row['이름']} {row['교육명']} 만료일 {row['만료일']} 남은 {row['남은일수']} 일")
+# def save_notice(rows, path, today):
+#     # 게시판에 붙일 알림문. 첫 줄은 기준일이다
+#     lines = [f"[교육·자격 만료 알림] {today.isoformat()} 기준"]
+#     for row in rows:
+#         # 남은 일수가 적은 순으로 이미 정렬돼 있다
+#         lines.append(notice_line(row))
+#     with open(path, "w", encoding="utf-8") as f:
+#         f.write("\n".join(lines) + "\n")
 
 
-# 문제 이름은 data/certs.csv 이고, 폴더에는 아래 파일로 들어 있다
-today = datetime.strptime("2026-12-11", "%Y-%m-%d").date()
-certs = [judge_cert(row, today) for row in load_certs("certs_109_261211_Question_2.csv")]
-# 만료가 오래된 사람부터 나오게 남은 일수로 정렬한다
-certs.sort(key=lambda row: row["남은일수"])
-show_certs(certs)
-status_counts = count_status(certs)
-print("상태별:", status_counts)
-# 정상은 저장하지 않는다. 만료와 임박만 조치 대상이다
-alerts = [row for row in certs if row["상태"] != "정상"]
-os.makedirs("alerts", exist_ok=True)
-save_alert_csv(alerts, os.path.join("alerts", "cert_alerts.csv"))
-save_notice(alerts, os.path.join("alerts", "notice_20261211.txt"), today)
-print(f"저장: alerts/cert_alerts.csv {len(alerts)} 건 / alerts/notice_20261211.txt")
-print(f"[교육·자격 만료 알림] {today.isoformat()} 기준")
-for alert in alerts:
-    print(notice_line(alert))
-# ===== AI 코드 끝 =====
+# def show_certs(rows):
+#     # 화면에는 정상까지 포함해 남은 일수가 적은 순으로 보여 준다
+#     for row in rows:
+#         print(f"{row['상태']} {row['이름']} {row['교육명']} 만료일 {row['만료일']} 남은 {row['남은일수']} 일")
+
+
+# # 문제 이름은 data/certs.csv 이고, 폴더에는 아래 파일로 들어 있다
+# today = datetime.strptime("2026-12-11", "%Y-%m-%d").date()
+# certs = [judge_cert(row, today) for row in load_certs("certs_109_261211_Question_2.csv")]
+# # 만료가 오래된 사람부터 나오게 남은 일수로 정렬한다
+# certs.sort(key=lambda row: row["남은일수"])
+# show_certs(certs)
+# status_counts = count_status(certs)
+# print("상태별:", status_counts)
+# # 정상은 저장하지 않는다. 만료와 임박만 조치 대상이다
+# alerts = [row for row in certs if row["상태"] != "정상"]
+# os.makedirs("alerts", exist_ok=True)
+# save_alert_csv(alerts, os.path.join("alerts", "cert_alerts.csv"))
+# save_notice(alerts, os.path.join("alerts", "notice_20261211.txt"), today)
+# print(f"저장: alerts/cert_alerts.csv {len(alerts)} 건 / alerts/notice_20261211.txt")
+# print(f"[교육·자격 만료 알림] {today.isoformat()} 기준")
+# for alert in alerts:
+#     print(notice_line(alert))
+# # ===== AI 코드 끝 =====ㅎ
